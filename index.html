@@ -195,7 +195,6 @@
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <h3 style="margin:0">Riwayat Transaksi</h3>
-        <button type="button" class="btn btn-warn btn-sm" id="btnReset">Reset Data Demo</button>
       </div>
       <div style="overflow-x:auto">
         <table id="histTable">
@@ -564,13 +563,6 @@
 
   $('btnCancelEdit').addEventListener('click', closeEditBox);
 
-  $('btnReset').addEventListener('click', () => {
-    if (confirm('Hapus semua riwayat transaksi dan kembalikan stok awal?')) {
-      localStorage.removeItem('pp_items');
-      localStorage.removeItem('pp_trxs');
-      location.reload();
-    }
-  });
 
   $('sLogoFile').addEventListener('change', e => {
     const file = e.target.files && e.target.files[0];
