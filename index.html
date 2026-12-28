@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrintPOS — Sablon & Percetakan</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root { --bg:#f1f5f9; --card:#fff; --pri:#1d4ed8; --ok:#16a34a; --wa:#15803d; --warn:#dc2626; --mut:#64748b; --txt:#0f172a; }
+    * { box-sizing:border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--txt); padding-bottom:40px; }
+    header { background:var(--pri); color:#fff; padding:14px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; position:relative; z-index:10; }
+    .brand { display:flex; align-items:center; gap:10px; }
+    .brand-logo { width:38px; height:38px; border-radius:8px; object-fit:contain; background:#fff; padding:3px; display:none; }
+    .brand-logo.show { display:block; }
+    header h1 { margin:0; font-size:18px; }
+    nav { display:flex; gap:6px; flex-wrap:wrap; }
+    nav button { background:rgba(255,255,255,.18); border:0; color:#fff; padding:8px 13px; border-radius:6px; cursor:pointer; font-weight:600; font-size:13px; }
+    nav button.active { background:#fff; color:var(--pri); }
+    .container { max-width:1100px; margin:16px auto; padding:0 14px; }
+    .grid { display:grid; gap:14px; }
+    .g-2 { grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); }
+    .g-4 { grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); }
+    .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .card { background:var(--card); border-radius:10px; padding:16px; box-shadow:0 1px 4px rgba(0,0,0,.06); }
+    .stat-label { font-size:12px; color:var(--mut); }
+    .stat-val { font-size:21px; font-weight:700; margin-top:4px; }
+    label { font-size:12px; font-weight:600; color:#334155; display:block; margin-top:9px; }
+    input, select { width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; margin-top:4px; font-size:14px; }
+    .btn { background:var(--pri); color:#fff; border:0; padding:9px 14px; border-radius:6px; cursor:pointer; font-weight:600; margin-top:10px; font-size:13px; }
+    .btn-ok { background:var(--ok); }
+    .btn-wa { background:var(--wa); }
+    .btn-warn { background:var(--warn); }
+    .btn-muted { background:#475569; }
+    .btn-sm { padding:5px 8px; font-size:12px; margin:0; }
+    .action-group { display:flex; gap:4px; flex-wrap:wrap; }
+    table { width:100%; border-collapse:collapse; font-size:13px; margin-top:10px; }
+    th, td { border-bottom:1px solid #e2e8f0; padding:8px 6px; text-align:left; vertical-align:middle; }
+    .badge { padding:2px 7px; border-radius:99px; font-size:11px; font-weight:600; }
+    .low { background:#fee2e2; color:#b91c1c; }
+    .safe { background:#dcfce7; color:#15803d; }
+    .hidden { display:none !important; }
+    .note { font-size:12px; color:var(--mut); margin-top:4px; }
+    .edit-box { background:#f8fafc; border:1px solid #bfdbfe; border-radius:8px; padding:12px; margin-top:10px; }
+    .logo-preview-box { margin-top:10px; display:flex; align-items:center; gap:12px; }
+    .logo-preview-box img { max-width:96px; max-height:64px; object-fit:contain; border:1px solid #cbd5e1; border-radius:6px; padding:4px; background:#fff; display:none; }
+    #receipt { width:50mm; max-width:100%; margin:10px auto 0; background:#fff; padding:8px; border:1px dashed #94a3b8; font-family:monospace; font-size:10.5px; line-height:1.35; overflow-wrap:anywhere; }
+    .rec-logo { display:block; max-width:92px; max-height:42px; object-fit:contain; margin:0 auto 4px; }
+    @page { size: 50mm auto; margin: 2mm; }
+    @media print {
+      body { background:#fff; padding:0; }
+      body * { visibility:hidden; }
+      #receipt, #receipt * { visibility:visible; }
+      #receipt { position:fixed; left:0; top:0; width:46mm; max-width:46mm; border:0; margin:0; padding:0; font-size:10px; line-height:1.3; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <img id="headerLogo" class="brand-logo" alt="Logo Toko" />
+    <h1 id="headerStoreName">PrintPOS — Sablon &amp; Percetakan</h1>
+  </div>
+  <nav id="mainNav">
+    <button type="button" class="active" data-tab="dashboard">Dashboard</button>
+    <button type="button" data-tab="pos">Kasir &amp; Struk</button>
+    <button type="button" data-tab="items">Produk &amp; Stok</button>
+    <button type="button" data-tab="history">Riwayat</button>
+    <button type="button" data-tab="settings">Pengaturan</button>
+  </nav>
+</header>
+
+<div class="container">
+  <!-- DASHBOARD -->
+  <section id="dashboard">
+    <div class="grid g-4">
+      <div class="card"><div class="stat-label">Total Omzet</div><div class="stat-val" id="stOmzet">Rp 0</div></div>
+      <div class="card"><div class="stat-label">Estimasi Laba Kotor</div><div class="stat-val" id="stLaba">Rp 0</div></div>
+      <div class="card"><div class="stat-label">Jumlah Transaksi</div><div class="stat-val" id="stTrx">0</div></div>
+      <div class="card"><div class="stat-label">Stok Menipis (&le; 5)</div><div class="stat-val" id="stLow" style="color:var(--warn)">0</div></div>
+    </div>
+    <div class="grid g-2" style="margin-top:14px;">
+      <div class="card"><h3 style="margin-top:0">Diagram Penjualan Harian</h3><canvas id="salesChart"></canvas></div>
+      <div class="card"><h3 style="margin-top:0">Produk Terlaris (Qty)</h3><canvas id="itemChart"></canvas></div>
+    </div>
+  </section>
+
+  <!-- KASIR & STRUK -->
+  <section id="pos" class="hidden">
+    <div class="grid g-2">
+      <div class="card">
+        <h3 style="margin-top:0">Input Transaksi</h3>
+        <div class="row">
+          <div><label>Nama Pelanggan</label><input id="custName" placeholder="Umum" /></div>
+          <div><label>No. WA (Opsional)</label><input id="custWa" placeholder="081234567890" /></div>
+        </div>
+        <label>Pilih Produk / Jasa</label>
+        <select id="posItem"></select>
+
+        <div id="sizeBox" class="hidden" style="background:#f8fafc; padding:10px; border-radius:6px; margin-top:8px; border:1px solid #e2e8f0;">
+          <div class="row">
+            <div><label style="margin-top:0">Panjang (m)</label><input id="pLen" type="number" step="0.1" value="1" /></div>
+            <div><label style="margin-top:0">Lebar (m)</label><input id="pWid" type="number" step="0.1" value="1" /></div>
+          </div>
+          <div class="note">Luas otomatis: <b id="areaText">1 m²</b> (otomatis mengisi Jumlah)</div>
+        </div>
+
+        <label>Jumlah (pcs / m² / lembar)</label>
+        <input id="posQty" type="number" step="0.01" value="1" min="0.01" />
+        <button type="button" class="btn" id="btnAddCart">+ Tambah ke Keranjang</button>
+
+        <hr style="margin:14px 0; border:0; border-top:1px solid #e2e8f0" />
+        <table id="cartTable"><thead><tr><th>Item</th><th>Qty</th><th>Subtotal</th><th></th></tr></thead><tbody></tbody></table>
+        <div style="text-align:right; font-weight:700; margin-top:10px; font-size:16px;">Total: <span id="cartTotal">Rp 0</span></div>
+        <label>Uang Bayar (Rp)</label>
+        <input id="payInput" type="number" placeholder="Isi nominal bayar" />
+        <button type="button" class="btn btn-ok" style="width:100%" id="btnCheckout">Simpan Transaksi &amp; Buat Struk</button>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Preview Struk (Thermal 50mm)</h3>
+        <div id="receipt">Belum ada transaksi.</div>
+        <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:8px;">
+          <button type="button" class="btn" id="btnPrint">Cetak Struk</button>
+          <button type="button" class="btn btn-wa" id="btnWA">Kirim WA</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PRODUK & STOK -->
+  <section id="items" class="hidden">
+    <div class="grid g-2">
+      <div class="card">
+        <h3 style="margin-top:0">Tambah Produk / Jasa Baru</h3>
+        <label>Nama Produk / Jasa</label><input id="iName" placeholder="Contoh: Sablon Kaos DTF A3" />
+        <div class="row">
+          <div>
+            <label>Kategori</label>
+            <select id="iCat">
+              <option>Sablon Kaos</option>
+              <option>Banner / MMT</option>
+              <option>Stiker</option>
+              <option>Souvenir</option>
+              <option>Percetakan Kertas</option>
+            </select>
+          </div>
+          <div>
+            <label>Satuan</label>
+            <select id="iUnit">
+              <option value="pcs">pcs</option>
+              <option value="m2">m2 (meter persegi)</option>
+              <option value="lembar">lembar</option>
+              <option value="paket">paket</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <div><label>Harga Modal / HPP (Rp)</label><input id="iCost" type="number" placeholder="45000" /></div>
+          <div><label>Harga Jual (Rp)</label><input id="iPrice" type="number" placeholder="85000" /></div>
+        </div>
+        <label>Stok Awal</label><input id="iStock" type="number" step="0.1" placeholder="50" />
+        <button type="button" class="btn" id="btnAddItem">Simpan Produk</button>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Daftar Produk &amp; Stok</h3>
+
+        <div id="editBox" class="edit-box hidden">
+          <div style="font-weight:700; margin-bottom:4px;">Edit Harga: <span id="editItemTitle">-</span></div>
+          <input type="hidden" id="editItemId" />
+          <div class="row">
+            <div><label style="margin-top:4px">Harga Modal / HPP (Rp)</label><input id="editCost" type="number" min="0" /></div>
+            <div><label style="margin-top:4px">Harga Jual (Rp)</label><input id="editPrice" type="number" min="0" /></div>
+          </div>
+          <div class="action-group" style="margin-top:10px;">
+            <button type="button" class="btn btn-ok btn-sm" id="btnSaveEdit">Simpan Harga</button>
+            <button type="button" class="btn btn-muted btn-sm" id="btnCancelEdit">Batal</button>
+          </div>
+        </div>
+
+        <div style="overflow-x:auto">
+          <table id="itemTable">
+            <thead><tr><th>Nama</th><th>Modal</th><th>Jual</th><th>Stok</th><th>Aksi</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIWAYAT -->
+  <section id="history" class="hidden">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h3 style="margin:0">Riwayat Transaksi</h3>
+        <button type="button" class="btn btn-warn btn-sm" id="btnReset">Reset Data Demo</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table id="histTable">
+          <thead><tr><th>No. Nota</th><th>Tanggal</th><th>Pelanggan</th><th>Total</th><th>Laba</th><th>Aksi</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- PENGATURAN TOKO -->
+  <section id="settings" class="hidden">
+    <div class="card" style="max-width:600px;">
+      <h3 style="margin-top:0">Identitas Toko &amp; Logo</h3>
+      <label>Nama Toko</label>
+      <input id="sName" placeholder="Contoh: Berkah Sablon &amp; Print" />
+      <label>Alamat Singkat (Muncul di Struk)</label>
+      <input id="sAddr" placeholder="Jl. Merdeka No. 12, Mojokerto" />
+      <label>No. HP / WA Toko</label>
+      <input id="sPhone" placeholder="0812-3456-7890" />
+      <label>Upload Logo Toko (PNG / JPG / SVG)</label>
+      <input id="sLogoFile" type="file" accept="image/*" />
+      <div class="note">Disarankan ukuran kecil (maks. 500 KB) agar tersimpan stabil di browser.</div>
+      <div class="logo-preview-box">
+        <img id="sLogoPreview" alt="Preview Logo" />
+        <button type="button" class="btn btn-warn btn-sm" id="btnRemoveLogo">Hapus Logo</button>
+      </div>
+      <button type="button" class="btn btn-ok" id="btnSaveStore">Simpan Pengaturan</button>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+
+  const defaultStore = { name: 'PrintPOS — Sablon & Percetakan', addr: '', phone: '', logo: '' };
+  const defaultItems = [
+    { id:1, name:'Sablon Kaos DTF + Combed 30s', cat:'Sablon Kaos', unit:'pcs', cost:45000, price:85000, stock:30 },
+    { id:2, name:'Cetak Banner Flexi 280g', cat:'Banner / MMT', unit:'m2', cost:12000, price:25000, stock:50 },
+    { id:3, name:'Stiker Vinyl A3+ Kiss Cut', cat:'Stiker', unit:'lembar', cost:6000, price:15000, stock:4 },
+    { id:4, name:'Sablon Mug Custom', cat:'Souvenir', unit:'pcs', cost:14000, price:28000, stock:18 }
+  ];
+
+  function safeParse(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  let store = Object.assign({}, defaultStore, safeParse('pp_store', {}));
+  let items = safeParse('pp_items', defaultItems);
+  let trxs = safeParse('pp_trxs', []);
+  let cart = [];
+  let lastTrx = null;
+  let tempLogo = store.logo || '';
+  let salesChart, itemChart;
+
+  function save() {
+    try {
+      localStorage.setItem('pp_store', JSON.stringify(store));
+      localStorage.setItem('pp_items', JSON.stringify(items));
+      localStorage.setItem('pp_trxs', JSON.stringify(trxs));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function applyHeaderBranding() {
+    document.title = store.name;
+    $('headerStoreName').textContent = store.name;
+    const hLogo = $('headerLogo');
+    if (store.logo) {
+      hLogo.src = store.logo;
+      hLogo.classList.add('show');
+    } else {
+      hLogo.removeAttribute('src');
+      hLogo.classList.remove('show');
+    }
+  }
+
+  function loadSettingsForm() {
+    $('sName').value = store.name || '';
+    $('sAddr').value = store.addr || '';
+    $('sPhone').value = store.phone || '';
+    tempLogo = store.logo || '';
+    const prev = $('sLogoPreview');
+    if (tempLogo) {
+      prev.src = tempLogo;
+      prev.style.display = 'block';
+    } else {
+      prev.removeAttribute('src');
+      prev.style.display = 'none';
+    }
+  }
+
+  function showTab(tabId) {
+    ['dashboard','pos','items','history','settings'].forEach(t => {
+      const sec = $(t);
+      if (sec) sec.classList.toggle('hidden', t !== tabId);
+    });
+    document.querySelectorAll('#mainNav button').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tab === tabId);
+    });
+    if (tabId === 'settings') loadSettingsForm();
+    if (tabId === 'dashboard') renderCharts();
+    if (tabId === 'pos') { renderPosOptions(); toggleSizeBox(); }
+    if (tabId === 'items') renderItemsTable();
+    if (tabId === 'history') renderHistoryTable();
+  }
+
+  function toggleSizeBox() {
+    const it = items.find(x => String(x.id) === String($('posItem').value));
+    const isM2 = !!(it && it.unit === 'm2');
+    $('sizeBox').classList.toggle('hidden', !isM2);
+    if (isM2) calcArea();
+  }
+
+  function calcArea() {
+    const area = Math.max(0.01, (Number($('pLen').value) || 1) * (Number($('pWid').value) || 1));
+    const rounded = Number(area.toFixed(2));
+    $('areaText').textContent = rounded + ' m²';
+    $('posQty').value = rounded;
+  }
+
+  function renderPosOptions() {
+    $('posItem').innerHTML = items.map(x =>
+      `<option value="${x.id}">${x.name} (${rp(x.price)}/${x.unit} | Stok: ${x.stock})</option>`
+    ).join('');
+  }
+
+  function renderItemsTable() {
+    $('itemTable').querySelector('tbody').innerHTML = items.map(x =>
+      `<tr>
+        <td><b>${x.name}</b><br><small style="color:#64748b">${x.cat}</small></td>
+        <td>${rp(x.cost)}</td>
+        <td>${rp(x.price)}</td>
+        <td><span class="badge ${x.stock<=5?'low':'safe'}">${x.stock} ${x.unit}</span></td>
+        <td>
+          <div class="action-group">
+            <button type="button" class="btn btn-sm" data-edit-item="${x.id}">Edit</button>
+            <button type="button" class="btn btn-ok btn-sm" data-add-stock="${x.id}">+Stok</button>
+            <button type="button" class="btn btn-warn btn-sm" data-del-item="${x.id}">Hapus</button>
+          </div>
+        </td>
+      </tr>`
+    ).join('');
+  }
+
+  function openEditBox(id) {
+    const it = items.find(x => String(x.id) === String(id));
+    if (!it) return;
+    $('editItemId').value = it.id;
+    $('editItemTitle').textContent = it.name;
+    $('editCost').value = it.cost;
+    $('editPrice').value = it.price;
+    $('editBox').classList.remove('hidden');
+    $('editCost').focus();
+  }
+
+  function closeEditBox() {
+    $('editBox').classList.add('hidden');
+    $('editItemId').value = '';
+  }
+
+  function renderHistoryTable() {
+    $('histTable').querySelector('tbody').innerHTML = trxs.slice().reverse().map(t =>
+      `<tr>
+        <td><b>${t.inv}</b></td>
+        <td>${t.date}</td>
+        <td>${t.cust}</td>
+        <td>${rp(t.total)}</td>
+        <td>${rp(t.total - t.totalCost)}</td>
+        <td><button type="button" class="btn btn-sm" data-reprint-inv="${t.inv}">Cetak Ulang</button></td>
+      </tr>`
+    ).join('') || '<tr><td colspan="6" style="text-align:center;color:#64748b">Belum ada transaksi</td></tr>';
+  }
+
+  function renderStats() {
+    const omzet = trxs.reduce((a,b) => a + b.total, 0);
+    const modal = trxs.reduce((a,b) => a + b.totalCost, 0);
+    $('stOmzet').textContent = rp(omzet);
+    $('stLaba').textContent = rp(omzet - modal);
+    $('stTrx').textContent = trxs.length;
+    $('stLow').textContent = items.filter(x => x.stock <= 5).length;
+  }
+
+  function renderCharts() {
+    renderStats();
+    if (typeof Chart === 'undefined') return;
+    const byDate = {}, byItem = {};
+    trxs.forEach(t => {
+      byDate[t.date] = (byDate[t.date] || 0) + t.total;
+      t.items.forEach(i => { byItem[i.name] = (byItem[i.name] || 0) + i.qty; });
+    });
+    if (salesChart) salesChart.destroy();
+    salesChart = new Chart($('salesChart'), {
+      type: 'bar',
+      data: {
+        labels: Object.keys(byDate).length ? Object.keys(byDate) : ['Belum ada data'],
+        datasets: [{ label: 'Omzet (Rp)', data: Object.values(byDate).length ? Object.values(byDate) : [0], backgroundColor: '#1d4ed8' }]
+      }
+    });
+    if (itemChart) itemChart.destroy();
+    itemChart = new Chart($('itemChart'), {
+      type: 'doughnut',
+      data: {
+        labels: Object.keys(byItem).length ? Object.keys(byItem) : ['Belum ada data'],
+        datasets: [{ data: Object.values(byItem).length ? Object.values(byItem) : [1], backgroundColor: ['#1d4ed8','#16a34a','#f59e0b','#dc2626','#7c3aed'] }]
+      }
+    });
+  }
+
+  function renderCart() {
+    $('cartTable').querySelector('tbody').innerHTML = cart.map((c,i) =>
+      `<tr><td>${c.name}</td><td>${c.qty} ${c.unit}</td><td>${rp(c.sub)}</td><td><button type="button" class="btn btn-warn btn-sm" data-rm-cart="${i}">x</button></td></tr>`
+    ).join('');
+    $('cartTotal').textContent = rp(cart.reduce((a,b) => a + b.sub, 0));
+  }
+
+  function renderReceipt(trx) {
+    const logoHtml = store.logo ? `<img class="rec-logo" src="${store.logo}" alt="Logo" />` : '';
+    const addrHtml = store.addr ? `<br>${store.addr}` : '';
+    const phoneHtml = store.phone ? `<br>WA: ${store.phone}` : '';
+    $('receipt').innerHTML =
+      `<div style="text-align:center">${logoHtml}<b>${store.name}</b>${addrHtml}${phoneHtml}<br>Struk (50mm)<br>${trx.inv} | ${trx.date}</div><hr>` +
+      `Plg: ${trx.cust}<br>` +
+      trx.items.map(x => `${x.name}<br>${x.qty} ${x.unit} x ${x.price.toLocaleString('id-ID')} = ${x.sub.toLocaleString('id-ID')}`).join('<br>') +
+      `<hr>Total  : ${rp(trx.total)}<br>Bayar  : ${rp(trx.bayar)}<br>Kembali: ${rp(trx.kembali)}` +
+      `<hr><div style="text-align:center">Terima Kasih!</div>`;
+  }
+
+  // Event bindings
+  $('mainNav').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-tab]');
+    if (btn) showTab(btn.dataset.tab);
+  });
+
+  $('posItem').addEventListener('change', toggleSizeBox);
+  $('pLen').addEventListener('input', calcArea);
+  $('pWid').addEventListener('input', calcArea);
+
+  $('btnAddCart').addEventListener('click', () => {
+    const it = items.find(x => String(x.id) === String($('posItem').value));
+    const qty = Number($('posQty').value);
+    if (!it || qty <= 0) return;
+    if (qty > it.stock) return alert('Stok tidak cukup! Sisa: ' + it.stock + ' ' + it.unit);
+    cart.push({ id:it.id, name:it.name, unit:it.unit, qty, price:it.price, cost:it.cost, sub:Math.round(it.price * qty) });
+    renderCart();
+  });
+
+  $('cartTable').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-rm-cart]');
+    if (btn) { cart.splice(Number(btn.dataset.rmCart), 1); renderCart(); }
+  });
+
+  $('btnCheckout').addEventListener('click', () => {
+    if (!cart.length) return alert('Keranjang masih kosong!');
+    const total = cart.reduce((a,b) => a + b.sub, 0);
+    const totalCost = cart.reduce((a,b) => a + (b.cost * b.qty), 0);
+    const bayar = Number($('payInput').value) || total;
+    if (bayar < total) return alert('Uang bayar kurang dari total!');
+
+    cart.forEach(c => {
+      const it = items.find(x => x.id === c.id);
+      if (it) it.stock = Math.max(0, Number((it.stock - c.qty).toFixed(2)));
+    });
+
+    const inv = 'INV-' + Date.now().toString().slice(-6);
+    lastTrx = {
+      inv, cust: $('custName').value || 'Umum', wa: $('custWa').value.replace(/\D/g, ''),
+      items: cart.slice(), total, totalCost, bayar, kembali: bayar - total,
+      date: new Date().toLocaleDateString('id-ID')
+    };
+    trxs.push(lastTrx);
+    save();
+    renderReceipt(lastTrx);
+    cart = []; $('payInput').value = ''; $('custName').value = ''; $('custWa').value = '';
+    renderCart(); renderStats(); renderPosOptions();
+  });
+
+  $('btnPrint').addEventListener('click', () => window.print());
+  $('btnWA').addEventListener('click', () => {
+    if (!lastTrx) return alert('Belum ada transaksi untuk dikirim!');
+    let phone = lastTrx.wa;
+    if (phone.startsWith('0')) phone = '62' + phone.slice(1);
+    const lines = [
+      `*${store.name}*`,
+      store.addr || null,
+      `No. Nota: ${lastTrx.inv} (${lastTrx.date})`,
+      `Pelanggan: ${lastTrx.cust}`,
+      `----------------`,
+      ...lastTrx.items.map(x => `- ${x.name}: ${x.qty} ${x.unit} = ${rp(x.sub)}`),
+      `----------------`,
+      `*Total: ${rp(lastTrx.total)}*`,
+      `Bayar: ${rp(lastTrx.bayar)}`,
+      `Kembali: ${rp(lastTrx.kembali)}`,
+      `Terima kasih!`
+    ].filter(Boolean).join('\n');
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(lines)}`, '_blank');
+  });
+
+  $('histTable').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-reprint-inv]');
+    if (!btn) return;
+    const trx = trxs.find(t => t.inv === btn.dataset.reprintInv);
+    if (!trx) return;
+    lastTrx = trx;
+    renderReceipt(trx);
+    showTab('pos');
+    setTimeout(() => window.print(), 120);
+  });
+
+  $('btnAddItem').addEventListener('click', () => {
+    const name = $('iName').value.trim();
+    if (!name) return alert('Nama produk wajib diisi!');
+    items.push({
+      id: Date.now(), name, cat: $('iCat').value, unit: $('iUnit').value,
+      cost: Number($('iCost').value) || 0, price: Number($('iPrice').value) || 0, stock: Number($('iStock').value) || 0
+    });
+    $('iName').value = $('iCost').value = $('iPrice').value = $('iStock').value = '';
+    save(); renderItemsTable(); renderPosOptions(); renderStats();
+    alert('Produk berhasil ditambahkan!');
+  });
+
+  $('itemTable').addEventListener('click', e => {
+    const editBtn = e.target.closest('button[data-edit-item]');
+    if (editBtn) { openEditBox(editBtn.dataset.editItem); return; }
+
+    const addBtn = e.target.closest('button[data-add-stock]');
+    if (addBtn) {
+      const add = prompt('Tambah stok sebanyak:', '10');
+      if (add && !isNaN(add)) {
+        const it = items.find(x => String(x.id) === addBtn.dataset.addStock);
+        if (it) { it.stock = Number((it.stock + Number(add)).toFixed(2)); save(); renderItemsTable(); renderStats(); }
+      }
+      return;
+    }
+
+    const delBtn = e.target.closest('button[data-del-item]');
+    if (delBtn && confirm('Hapus produk ini?')) {
+      const id = delBtn.dataset.delItem;
+      items = items.filter(x => String(x.id) !== id);
+      if ($('editItemId').value === id) closeEditBox();
+      save(); renderItemsTable(); renderPosOptions(); renderStats();
+    }
+  });
+
+  $('btnSaveEdit').addEventListener('click', () => {
+    const id = $('editItemId').value;
+    const it = items.find(x => String(x.id) === String(id));
+    if (!it) return;
+    it.cost = Math.max(0, Number($('editCost').value) || 0);
+    it.price = Math.max(0, Number($('editPrice').value) || 0);
+    save();
+    closeEditBox();
+    renderItemsTable();
+    renderPosOptions();
+    alert('Harga modal & harga jual berhasil diperbarui!');
+  });
+
+  $('btnCancelEdit').addEventListener('click', closeEditBox);
+
+  $('btnReset').addEventListener('click', () => {
+    if (confirm('Hapus semua riwayat transaksi dan kembalikan stok awal?')) {
+      localStorage.removeItem('pp_items');
+      localStorage.removeItem('pp_trxs');
+      location.reload();
+    }
+  });
+
+  $('sLogoFile').addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (file.size > 500 * 1024) {
+      alert('Ukuran logo melebihi 500 KB.');
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      tempLogo = reader.result;
+      $('sLogoPreview').src = tempLogo;
+      $('sLogoPreview').style.display = 'block';
+    };
+    reader.readAsDataURL(file);
+  });
+
+  $('btnRemoveLogo').addEventListener('click', () => {
+    tempLogo = '';
+    $('sLogoFile').value = '';
+    $('sLogoPreview').removeAttribute('src');
+    $('sLogoPreview').style.display = 'none';
+  });
+
+  $('btnSaveStore').addEventListener('click', () => {
+    const name = $('sName').value.trim();
+    if (!name) return alert('Nama toko wajib diisi!');
+    store = {
+      name,
+      addr: $('sAddr').value.trim(),
+      phone: $('sPhone').value.trim(),
+      logo: tempLogo
+    };
+    if (!save()) return alert('Gagal menyimpan logo (ukuran terlalu besar).');
+    applyHeaderBranding();
+    if (lastTrx) renderReceipt(lastTrx);
+    alert('Pengaturan toko & logo tersimpan!');
+  });
+
+  // Init
+  applyHeaderBranding();
+  renderStats();
+  renderCharts();
+})();
+</script>
+</body>
+</html>
